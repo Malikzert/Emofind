@@ -1,0 +1,11 @@
+flask>=2.3
+tensorflow>=2.13
+numpy>=1.24
+pandas>=1.5
+scikit-learn>=1.2
+matplotlib>=3.7
+wordcloud>=1.8
+Pillow>=9
+gunicorn>=22
+gensim>=4.3
+nltk>=3.8

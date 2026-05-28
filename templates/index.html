@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EmoFind - Analisis Emosi Ulasan</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+<div class="app-wrapper">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar open" id="sidebar">
+    <div class="sidebar-brand">
+      <div class="logo">🔍</div>
+      <div>
+        <h1>EmoFind</h1>
+        <small>Analisis Emosi Ulasan</small>
+      </div>
+    </div>
+    <nav class="sidebar-nav">
+      <button class="nav-item active" data-page="dashboard"><span class="icon">📊</span> Dashboard</button>
+      <button class="nav-item" data-page="prediksi"><span class="icon">🔮</span> Prediksi</button>
+      <button class="nav-item" data-page="preview"><span class="icon">📋</span> Preview Data</button>
+      <button class="nav-item" data-page="comparison"><span class="icon">⚖️</span> Comparison</button>
+      <button class="nav-item" data-page="howtotrain"><span class="icon">📖</span> How to Train</button>
+      <button class="nav-item" data-page="download"><span class="icon">⬇️</span> Download Model</button>
+    </nav>
+    <div class="sidebar-footer">
+      <button class="theme-toggle" id="themeToggle" title="Toggle theme">🌙</button>
+      <span style="font-size:11px;color:var(--text-muted)">v1.0</span>
+    </div>
+  </aside>
+
+  <!-- TOGGLE -->
+  <button class="sidebar-toggle shifted" id="sidebarToggle">☰</button>
+
+  <!-- MAIN -->
+  <main class="main-content" id="mainContent">
+
+    <!-- ==================== DASHBOARD ==================== -->
+    <section class="page active" id="page-dashboard">
+      <h2 style="font-size:22px;font-weight:700;margin-bottom:4px;">📊 Dashboard</h2>
+      <p style="font-size:13px;color:var(--text-muted);margin-bottom:20px;">Statistik dataset dan visualisasi distribusi emosi</p>
+      <div class="stat-grid" id="dashStats"></div>
+      <div class="chart-grid" id="dashCharts"></div>
+      <h3 style="font-size:15px;font-weight:600;margin-bottom:12px;">☁️ Wordcloud per Emosi</h3>
+      <div class="wordcloud-grid" id="dashWordclouds"></div>
+    </section>
+
+    <!-- ==================== PREDIKSI ==================== -->
+    <section class="page" id="page-prediksi">
+      <h2 style="font-size:22px;font-weight:700;margin-bottom:4px;">🔮 Prediksi Emosi</h2>
+      <p style="font-size:13px;color:var(--text-muted);margin-bottom:20px;">Masukkan teks ulasan untuk dianalisis atau upload CSV</p>
+
+      <!-- Single -->
+      <div class="card" style="margin-bottom:20px;">
+        <div class="card-header">✏️ Prediksi Teks</div>
+        <textarea id="reviewInput" placeholder="Tulis ulasan di sini..."></textarea>
+        <div style="margin-top:10px;">
+          <button class="btn btn-primary" onclick="predictSingle()">🔮 Prediksi</button>
+        </div>
+        <div id="singleResult"></div>
+      </div>
+
+      <!-- Batch -->
+      <div class="card">
+        <div class="card-header">📁 Prediksi CSV</div>
+        <div class="upload-zone" onclick="document.getElementById('csvFile').click()">
+          <div class="icon">📄</div>
+          <p>Klik untuk upload file CSV</p>
+        </div>
+        <input type="file" id="csvFile" accept=".csv" style="display:none" onchange="predictCSV(this)">
+        <div id="csvResult" style="margin-top:12px;"></div>
+      </div>
+    </section>
+
+    <!-- ==================== PREVIEW DATA ==================== -->
+    <section class="page" id="page-preview">
+      <h2 style="font-size:22px;font-weight:700;margin-bottom:4px;">📋 Preview Data</h2>
+      <p style="font-size:13px;color:var(--text-muted);margin-bottom:20px;">Pratinjau dataset seimbang (6 kelas × 3.038)</p>
+      <div class="table-wrap"><table><thead><tr>
+        <th>#</th><th>Review</th><th>Label</th><th>Tempat</th>
+      </tr></thead><tbody id="previewBody"></tbody></table></div>
+      <div class="pagination" id="previewPagination"></div>
+    </section>
+
+    <!-- ==================== COMPARISON ==================== -->
+    <section class="page" id="page-comparison">
+      <h2 style="font-size:22px;font-weight:700;margin-bottom:4px;">⚖️ Model Comparison</h2>
+      <p style="font-size:13px;color:var(--text-muted);margin-bottom:20px;">Perbandingan performa Word2Vec+LSTM vs TF-IDF + ML klasik</p>
+      <div class="table-wrap"><table class="comparison-table"><thead><tr>
+        <th>Model</th><th>Accuracy</th><th>F1-Score</th><th>Keterangan</th>
+      </tr></thead><tbody id="comparisonBody"></tbody></table></div>
+    </section>
+
+    <!-- ==================== HOW TO TRAIN ==================== -->
+    <section class="page" id="page-howtotrain">
+      <h2 style="font-size:22px;font-weight:700;margin-bottom:4px;">📖 How to Train</h2>
+      <p style="font-size:13px;color:var(--text-muted);margin-bottom:20px;">Langkah-langkah melatih ulang model dari awal</p>
+      <div class="card"><div class="steps">
+        <div class="step">
+          <div class="step-num">1</div>
+          <div class="step-body">
+            <h3>Lexicon Labeling</h3>
+            <p>Jalankan <code>lexicon_labeling.ipynb</code> untuk memberi label otomatis dataset mentah menggunakan kamus kata emosi bahasa Indonesia. Hasilnya adalah <code>GMaps_Review_Lexicon_Labeled.csv</code> dan <code>GMaps_Review_Balanced.csv</code> (6 kelas, 3.038 per kelas).</p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">2</div>
+          <div class="step-body">
+            <h3>Train Model</h3>
+            <p>Jalankan <code>train_model.py</code> untuk melatih Word2Vec + LSTM. Script ini akan menghasilkan file di <code>saved_models/</code>: <code>lstm_w2v_model.h5</code>, <code>word2vec.model</code>, dan <code>artifacts.pkl</code>.</p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">3</div>
+          <div class="step-body">
+            <h3>Model Comparison</h3>
+            <p>Jalankan <code>model_comparison.ipynb</code> untuk membandingkan Word2Vec+LSTM dengan metode klasik (TF-IDF + SVM/LR/RF/NB). Hasil akan ditampilkan di halaman Comparison.</p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">4</div>
+          <div class="step-body">
+            <h3>Jalankan Aplikasi</h3>
+            <p>Jalankan <code>python app.py</code> dan buka <code>http://localhost:5000</code>. Model akan dimuat otomatis untuk prediksi real-time.</p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">5</div>
+          <div class="step-body">
+            <h3>Persyaratan</h3>
+            <p>Pastikan environment memiliki: Python 3.9+, TensorFlow, gensim, pandas, nltk, matplotlib, wordcloud, scikit-learn, flask. Gunakan <code>pip install -r requirements.txt</code> jika tersedia.</p>
+          </div>
+        </div>
+      </div></div>
+    </section>
+
+    <!-- ==================== DOWNLOAD ==================== -->
+    <section class="page" id="page-download">
+      <h2 style="font-size:22px;font-weight:700;margin-bottom:4px;">⬇️ Download Model</h2>
+      <p style="font-size:13px;color:var(--text-muted);margin-bottom:20px;">Unduh model terlatih dan artifacts pendukung</p>
+      <div class="download-grid">
+        <a class="download-card card" href="/api/download_model">
+          <div class="icon">🧠</div>
+          <h3>LSTM Model</h3>
+          <p>lstm_w2v_model.h5</p>
+        </a>
+        <a class="download-card card" href="/api/download_word2vec">
+          <div class="icon">🔤</div>
+          <h3>Word2Vec</h3>
+          <p>word2vec.model</p>
+        </a>
+        <a class="download-card card" href="/api/download_artifacts">
+          <div class="icon">📦</div>
+          <h3>Artifacts</h3>
+          <p>artifacts.pkl (tokenizer, label encoder)</p>
+        </a>
+      </div>
+      <p style="font-size:12px;color:var(--text-muted);margin-top:16px;">💡 Semua file ini dihasilkan oleh <code>train_model.py</code>. Letakkan di folder <code>saved_models/</code>.</p>
+    </section>
+
+    <!-- RESULT CSV PAGE -->
+    <section class="page" id="page-resultcsv">
+      <h2 style="font-size:22px;font-weight:700;margin-bottom:4px;">📄 Hasil Prediksi CSV</h2>
+      <a href="/" class="btn btn-outline btn-sm" onclick="switchPage('prediksi');return false" style="margin-bottom:16px;">← Kembali ke Prediksi</a>
+      <div class="stat-grid" id="csvStats"></div>
+      <div class="table-wrap"><table><thead><tr>
+        <th>#</th><th>Review</th><th>Emosi</th><th>Sentimen</th><th>Confidence</th>
+      </tr></thead><tbody id="csvResultBody"></tbody></table></div>
+      <div class="pagination" id="csvPagination"></div>
+    </section>
+
+  </main>
+</div>
+
+<script>
+const THEME_KEY = 'emofind-theme';
+const themeToggle = document.getElementById('themeToggle');
+const sidebar = document.getElementById('sidebar');
+const sidebarToggle = document.getElementById('sidebarToggle');
+const mainContent = document.getElementById('mainContent');
+
+/* ---- THEME ---- */
+function getTheme() { return localStorage.getItem(THEME_KEY) || 'light'; }
+function setTheme(t) {
+  document.documentElement.setAttribute('data-theme', t);
+  localStorage.setItem(THEME_KEY, t);
+  themeToggle.textContent = t === 'light' ? '🌙' : '☀️';
+}
+themeToggle.addEventListener('click', () => {
+  setTheme(getTheme() === 'light' ? 'dark' : 'light');
+});
+setTheme(getTheme());
+
+/* ---- SIDEBAR ---- */
+sidebarToggle.addEventListener('click', () => {
+  sidebar.classList.toggle('closed');
+  sidebar.classList.toggle('open');
+  mainContent.classList.toggle('expanded');
+  sidebarToggle.classList.toggle('shifted');
+});
+
+/* ---- NAV ---- */
+let currentPage = 'dashboard';
+
+function switchPage(name) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  const page = document.getElementById('page-' + name);
+  if (page) page.classList.add('active');
+  const nav = document.querySelector(`.nav-item[data-page="${name}"]`);
+  if (nav) nav.classList.add('active');
+  currentPage = name;
+
+  // close sidebar on mobile
+  if (window.innerWidth <= 768) {
+    sidebar.classList.add('closed');
+    sidebar.classList.remove('open');
+    mainContent.classList.add('expanded');
+    sidebarToggle.classList.remove('shifted');
+  }
+
+  // lazy load
+  if (name === 'dashboard') loadDashboard();
+  if (name === 'preview') loadPreview(1);
+  if (name === 'comparison') loadComparison();
+}
+
+document.querySelectorAll('.nav-item').forEach(item => {
+  item.addEventListener('click', () => switchPage(item.dataset.page));
+});
+
+/* ---- FETCH HELPER ---- */
+async function api(url, opts) {
+  const r = await fetch(url, opts);
+  return r.json();
+}
+
+/* ---- DASHBOARD ---- */
+async function loadDashboard() {
+  const el = document.getElementById('dashStats');
+  const el2 = document.getElementById('dashCharts');
+  const el3 = document.getElementById('dashWordclouds');
+  if (el.dataset.loaded) return;
+  el.innerHTML = '<div class="loading"><div class="spinner"></div> Memuat dashboard...</div>';
+  try {
+    const d = await api('/api/dashboard?source=balanced');
+    if (d.error) { el.innerHTML = `<p style="color:var(--text-secondary)">${d.error}</p>`; return; }
+
+    let s = '';
+    s += `<div class="stat-card card"><div class="value">${d.stats.total}</div><div class="label">Total Ulasan</div></div>`;
+    for (const [k, v] of Object.entries(d.stats.labels)) {
+      s += `<div class="stat-card card"><div class="value">${v}</div><div class="label">${k}</div></div>`;
+    }
+    el.innerHTML = s;
+    el.dataset.loaded = '1';
+
+    el2.innerHTML = `<div><img src="${d.chart_bar}?t=${Date.now()}" alt="Bar chart"></div>
+                     <div><img src="${d.chart_pie}?t=${Date.now()}" alt="Pie chart"></div>`;
+
+    let w = '';
+    for (const [k, v] of Object.entries(d.wordclouds)) {
+      w += `<div><h4 style="font-size:13px;font-weight:600;margin-bottom:4px;color:var(--text-secondary)">${k}</h4>
+            <img src="${v}?t=${Date.now()}" alt="${k}"></div>`;
+    }
+    el3.innerHTML = w;
+  } catch(e) {
+    el.innerHTML = `<p style="color:var(--text-secondary)">Gagal memuat dashboard</p>`;
+  }
+}
+
+/* ---- PREDICT SINGLE ---- */
+async function predictSingle() {
+  const inp = document.getElementById('reviewInput');
+  const res = document.getElementById('singleResult');
+  const text = inp.value.trim();
+  if (!text) { res.innerHTML = '<p style="color:var(--text-muted);margin-top:10px;">Masukkan teks terlebih dahulu.</p>'; return; }
+  res.innerHTML = '<div class="loading"><div class="spinner"></div> Menganalisis...</div>';
+  try {
+    const d = await api('/api/predict', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({review: text}) });
+    if (d.error) { res.innerHTML = `<p style="color:#ff5252;margin-top:10px;">${d.error}</p>`; return; }
+    res.innerHTML = `<div class="result-box glass" style="border-left:4px solid ${d.warna};">
+      <div class="emotion-label" style="color:${d.warna}">${d.label}</div>
+      <div class="sentimen-label" style="color:${d.warna}">${d.sentimen}</div>
+      <div class="confidence">Confidence: ${(d.confidence * 100).toFixed(2)}%</div>
+      <div class="prob-bar">${Object.entries(d.probabilities).map(([k,v]) =>
+        `<div style="width:${(v*100).toFixed(1)}%;background:${window.WARNA_EMOSI?.[k]||'#95a5a6'}" title="${k}: ${(v*100).toFixed(1)}%"></div>`
+      ).join('')}</div>
+    </div>`;
+  } catch(e) {
+    res.innerHTML = '<p style="color:#ff5252;margin-top:10px;">Gagal menghubungi server.</p>';
+  }
+}
+
+window.WARNA_EMOSI = {
+  SENANG:'#00e676', CINTA:'#e84393', SEDIH:'#3498db',
+  MARAH:'#e74c3c', TAKUT:'#6c5ce7', JIJIK:'#f39c12', NETRAL:'#95a5a6'
+};
+
+/* ---- PREDICT CSV ---- */
+async function predictCSV(input) {
+  const res = document.getElementById('csvResult');
+  if (!input.files[0]) return;
+  res.innerHTML = '<div class="loading"><div class="spinner"></div> Memproses CSV...</div>';
+  const fd = new FormData();
+  fd.append('file', input.files[0]);
+  try {
+    const d = await api('/api/predict_csv', { method:'POST', body:fd });
+    if (d.redirect) { switchPage('resultcsv'); loadCSVResult(1); }
+    else if (d.error) res.innerHTML = `<p style="color:#ff5252">${d.error}</p>`;
+  } catch(e) {
+    res.innerHTML = '<p style="color:#ff5252">Gagal memproses CSV.</p>';
+  }
+}
+
+/* ---- PREVIEW ---- */
+async function loadPreview(page) {
+  const tbody = document.getElementById('previewBody');
+  const pag = document.getElementById('previewPagination');
+  tbody.innerHTML = '<tr><td colspan="4" class="loading"><div class="spinner"></div> Memuat...</td></tr>';
+  try {
+    const d = await api(`/api/preview?page=${page}`);
+    if (d.error) { tbody.innerHTML = `<tr><td colspan="4">${d.error}</td></tr>`; return; }
+    tbody.innerHTML = d.rows.map((r,i) =>
+      `<tr><td>${(d.page-1)*20 + i + 1}</td><td>${r.review}</td>
+       <td><span class="tag badge-${r.label.toLowerCase() in {senang:1,cinta:1,sedih:1,marah:1,takut:1,jijik:1} ? r.label.toLowerCase() : 'netral'}">${r.label}</span></td>
+       <td>${r.tempat}</td></tr>`
+    ).join('');
+    let p = '';
+    if (d.page > 1) p += `<button onclick="loadPreview(${d.page-1})">←</button>`;
+    for (let i = Math.max(1, d.page-2); i <= Math.min(d.pages, d.page+2); i++)
+      p += `<button class="${i===d.page?'active':''}" onclick="loadPreview(${i})">${i}</button>`;
+    if (d.page < d.pages) p += `<button onclick="loadPreview(${d.page+1})">→</button>`;
+    pag.innerHTML = p;
+  } catch(e) { tbody.innerHTML = '<tr><td colspan="4">Gagal memuat.</td></tr>'; }
+}
+
+/* ---- COMPARISON ---- */
+async function loadComparison() {
+  const tbody = document.getElementById('comparisonBody');
+  if (tbody.dataset.loaded) return;
+  tbody.innerHTML = '<tr><td colspan="4" class="loading"><div class="spinner"></div> Memuat...</td></tr>';
+  try {
+    const d = await api('/api/comparison');
+    tbody.innerHTML = d.map(r =>
+      `<tr class="${r.best?'best-row':''}">
+        <td>${r.best ? '🏆 ' : ''}${r.model}</td>
+        <td>${(r.accuracy*100).toFixed(2)}%</td>
+        <td>${(r.f1*100).toFixed(2)}%</td>
+        <td>${r.best ? '⭐ Terbaik' : ''}</td>
+      </tr>`
+    ).join('');
+    tbody.dataset.loaded = '1';
+  } catch(e) { tbody.innerHTML = '<tr><td colspan="4">Gagal memuat.</td></tr>'; }
+}
+
+/* ---- CSV RESULT ---- */
+async function loadCSVResult(page) {
+  const tbody = document.getElementById('csvResultBody');
+  const pag = document.getElementById('csvPagination');
+  const stats = document.getElementById('csvStats');
+  tbody.innerHTML = '<tr><td colspan="5" class="loading"><div class="spinner"></div> Memuat...</td></tr>';
+  try {
+    const d = await api(`/api/result_csv?page=${page}`);
+    if (d.error) { tbody.innerHTML = `<tr><td colspan="5">${d.error}</td></tr>`; return; }
+    tbody.innerHTML = d.rows.map(r =>
+      `<tr><td>${r.no}</td><td>${r.review}</td>
+       <td><span class="tag badge-${r.emosi.toLowerCase()}">${r.emosi}</span></td>
+       <td><span class="tag badge-${r.sentimen.toLowerCase()}">${r.sentimen}</span></td>
+       <td>${(r.confidence*100).toFixed(1)}%</td></tr>`
+    ).join('');
+    let s = '';
+    for (const [k,v] of Object.entries(d.stats)) {
+      s += `<div class="stat-card card"><div class="value">${v}</div><div class="label">${k}</div></div>`;
+    }
+    stats.innerHTML = s;
+    let p = '';
+    if (d.page > 1) p += `<button onclick="loadCSVResult(${d.page-1})">←</button>`;
+    for (let i = Math.max(1, d.page-2); i <= Math.min(d.pages, d.page+2); i++)
+      p += `<button class="${i===d.page?'active':''}" onclick="loadCSVResult(${i})">${i}</button>`;
+    if (d.page < d.pages) p += `<button onclick="loadCSVResult(${d.page+1})">→</button>`;
+    pag.innerHTML = p;
+  } catch(e) { tbody.innerHTML = '<tr><td colspan="5">Gagal memuat.</td></tr>'; }
+}
+
+/* ---- INIT ---- */
+loadDashboard();
+</script>
+</body>
+</html>
