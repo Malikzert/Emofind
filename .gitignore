@@ -1,0 +1,16 @@
+# Mengabaikan folder virtual environment TensorFlow
+venv_tf/
+venv/
+.venv/
+ENV/
+
+# Mengabaikan cache Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+
+# Mengabaikan file konfigurasi IDE
+.vscode/
+.idea/
