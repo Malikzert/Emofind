@@ -167,7 +167,7 @@
       <a href="/" class="btn btn-outline btn-sm" onclick="switchPage('prediksi');return false" style="margin-bottom:16px;">← Kembali ke Prediksi</a>
       <div class="stat-grid" id="csvStats"></div>
       <div class="table-wrap"><table><thead><tr>
-        <th>#</th><th>Review</th><th>Emosi</th><th>Sentimen</th><th>Confidence</th>
+        <th>#</th><th>Review</th><th>Emosi</th><th>Sentimen</th><th>Confidence</th><th>Analisis</th>
       </tr></thead><tbody id="csvResultBody"></tbody></table></div>
       <div class="pagination" id="csvPagination"></div>
     </section>
@@ -281,7 +281,8 @@ async function predictSingle() {
   try {
     const d = await api('/api/predict', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({review: text}) });
     if (d.error) { res.innerHTML = `<p style="color:#ff5252;margin-top:10px;">${d.error}</p>`; return; }
-    res.innerHTML = `<div class="result-box glass" style="border-left:4px solid ${d.warna};">
+
+    let html = `<div class="result-box glass" style="border-left:4px solid ${d.warna};">
       <div class="emotion-label" style="color:${d.warna}">${d.label}</div>
       <div class="sentimen-label" style="color:${d.warna}">${d.sentimen}</div>
       <div class="confidence">Confidence: ${(d.confidence * 100).toFixed(2)}%</div>
@@ -289,8 +290,90 @@ async function predictSingle() {
         `<div style="width:${(v*100).toFixed(1)}%;background:${window.WARNA_EMOSI?.[k]||'#95a5a6'}" title="${k}: ${(v*100).toFixed(1)}%"></div>`
       ).join('')}</div>
     </div>`;
+
+    if (d.analisis) {
+      html += '<div class="analysis-section glass">';
+      html += '<div class="analysis-header" onclick="toggleAnalysis(this)">';
+      html += '<span>📊 Analisis Lengkap</span>';
+      html += '<span class="analysis-toggle">▼</span>';
+      html += '</div>';
+      html += '<div class="analysis-body">';
+
+      if (d.analisis.lexicon) {
+        const lex = d.analisis.lexicon;
+        html += '<div class="analysis-block"><h4>📖 Analisis Leksikon</h4>';
+        if (Object.keys(lex.matched_words).length > 0) {
+          html += '<table class="lexicon-table"><thead><tr><th>Emosi</th><th>Kata</th><th>Skor</th></tr></thead><tbody>';
+          for (const [emosi, words] of Object.entries(lex.matched_words)) {
+            for (const w of words) {
+              html += `<tr><td><span class="tag badge-${emosi.toLowerCase()}">${emosi}</span></td><td>${w.kata}</td><td>+${w.skor}</td></tr>`;
+            }
+          }
+          html += '</tbody></table>';
+        } else {
+          html += '<p class="analysis-muted">Tidak ada kata kunci leksikon yang cocok.</p>';
+        }
+        html += `<p class="analysis-muted">Skor Leksikon: SENANG=${lex.emotion_scores.SENANG}, CINTA=${lex.emotion_scores.CINTA}, SEDIH=${lex.emotion_scores.SEDIH}, MARAH=${lex.emotion_scores.MARAH}, TAKUT=${lex.emotion_scores.TAKUT}, JIJIK=${lex.emotion_scores.JIJIK}</p>`;
+        html += `<p class="analysis-muted">Sentimen Leksikon: POSITIF=${lex.sentimen.positif_score}, NEGATIF=${lex.sentimen.negatif_score} → <strong>${lex.sentimen.hasil}</strong></p>`;
+        html += '</div>';
+      }
+
+      if (d.analisis.model) {
+        const mdl = d.analisis.model;
+        html += '<div class="analysis-block"><h4>🧠 Analisis Model (LSTM)</h4>';
+        html += `<div class="model-stats"><div class="stat-item"><span class="stat-label">Confidence</span><span class="stat-value">${(mdl.confidence*100).toFixed(1)}% (${mdl.confidence_level})</span></div>`;
+        html += `<div class="stat-item"><span class="stat-label">Runner-up</span><span class="stat-value">${mdl.runner_up.label} (${(mdl.runner_up.prob*100).toFixed(1)}%)</span></div>`;
+        html += `<div class="stat-item"><span class="stat-label">Margin</span><span class="stat-value">${(mdl.margin*100).toFixed(1)}%</span></div>`;
+        html += `<div class="stat-item"><span class="stat-label">Coverage Kosakata</span><span class="stat-value">${mdl.tokens.coverage_persen}%</span></div></div>`;
+
+        html += '<div class="prob-table-wrap"><table class="prob-table"><thead><tr><th>Emosi</th><th>Probabilitas</th><th>Bar</th></tr></thead><tbody>';
+        for (const [k, v] of mdl.probabilities) {
+          const wc = window.WARNA_EMOSI?.[k] || '#95a5a6';
+          const isTop = k === mdl.top_emoji ? 'top-emoji-row' : '';
+          html += `<tr class="${isTop}"><td><span class="tag badge-${k.toLowerCase()}">${k}</span></td><td>${(v*100).toFixed(2)}%</td><td><div class="prob-cell-bar"><div style="width:${v*100}%;background:${wc}"></div></div></td></tr>`;
+        }
+        html += '</tbody></table></div>';
+
+        html += '<div class="token-info">';
+        html += `<p>📝 Total kata: ${mdl.tokens.total} | Dikenali: ${mdl.tokens.jumlah_dikenali} | Tidak dikenal: ${mdl.tokens.jumlah_tidak_dikenali}</p>`;
+        if (mdl.tokens.dikenali && mdl.tokens.dikenali.length > 0) {
+          html += `<p><strong>Kata dikenal:</strong> ${mdl.tokens.dikenali.join(', ')}</p>`;
+        }
+        if (mdl.tokens.tidak_dikenali && mdl.tokens.tidak_dikenali.length > 0) {
+          html += `<p><strong>Kata tidak dikenal:</strong> <span style="color:#ff5252">${mdl.tokens.tidak_dikenali.join(', ')}</span></p>`;
+        }
+        html += '</div></div>';
+      }
+
+      if (d.analisis.penjelasan) {
+        html += '<div class="analysis-block"><h4>💡 Penjelasan Lengkap</h4>';
+        const paragraphs = d.analisis.penjelasan.split('\n\n');
+        for (const p of paragraphs) {
+          if (p.trim()) {
+            html += `<p class="explanation-text">${p.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')}</p>`;
+          }
+        }
+        html += '</div>';
+      }
+
+      html += '</div></div>';
+    }
+
+    res.innerHTML = html;
   } catch(e) {
     res.innerHTML = '<p style="color:#ff5252;margin-top:10px;">Gagal menghubungi server.</p>';
+  }
+}
+
+function toggleAnalysis(header) {
+  const body = header.nextElementSibling;
+  const toggle = header.querySelector('.analysis-toggle');
+  if (body.style.display === 'none' || !body.style.display) {
+    body.style.display = 'block';
+    toggle.textContent = '▲';
+  } else {
+    body.style.display = 'none';
+    toggle.textContent = '▼';
   }
 }
 
@@ -361,16 +444,53 @@ async function loadCSVResult(page) {
   const tbody = document.getElementById('csvResultBody');
   const pag = document.getElementById('csvPagination');
   const stats = document.getElementById('csvStats');
-  tbody.innerHTML = '<tr><td colspan="5" class="loading"><div class="spinner"></div> Memuat...</td></tr>';
+  tbody.innerHTML = '<tr><td colspan="6" class="loading"><div class="spinner"></div> Memuat...</td></tr>';
   try {
     const d = await api(`/api/result_csv?page=${page}`);
-    if (d.error) { tbody.innerHTML = `<tr><td colspan="5">${d.error}</td></tr>`; return; }
-    tbody.innerHTML = d.rows.map(r =>
-      `<tr><td>${r.no}</td><td>${r.review}</td>
+    if (d.error) { tbody.innerHTML = `<tr><td colspan="6">${d.error}</td></tr>`; return; }
+    tbody.innerHTML = d.rows.map(r => {
+      let analysisBtn = `<button class="btn-analysis" onclick="toggleCSVAnalysis(${r.no}, this)" data-no="${r.no}">🔍 Analisis</button>`;
+      return `<tr><td>${r.no}</td><td>${r.review}</td>
        <td><span class="tag badge-${r.emosi.toLowerCase()}">${r.emosi}</span></td>
        <td><span class="tag badge-${r.sentimen.toLowerCase()}">${r.sentimen}</span></td>
-       <td>${(r.confidence*100).toFixed(1)}%</td></tr>`
-    ).join('');
+       <td>${(r.confidence*100).toFixed(1)}%</td>
+       <td>${analysisBtn}</td></tr>
+       <tr id="csv-analysis-${r.no}" class="csv-analysis-row" style="display:none">
+         <td colspan="6">
+           <div class="csv-analysis-content">
+             <div class="analysis-block">
+               <h4>💡 Penjelasan</h4>
+               <p class="explanation-text">${(r.analisis_penjelasan || 'Tidak ada analisis').replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>').replace(/\n/g, '<br>')}</p>
+             </div>
+             <div class="analysis-grid">
+               <div class="analysis-block">
+                 <h4>🧠 Model</h4>
+                 <p><strong>Confidence:</strong> ${(r.confidence*100).toFixed(1)}% (${r.analisis_confidence_level || '-'})</p>
+                 <p><strong>Coverage:</strong> ${r.analisis_coverage || 0}%</p>
+                 <p><strong>Urutan Emosi:</strong><br>
+                 ${(() => {
+                   try {
+                     const arr = typeof r.analisis_emosi_urut === 'string' ? JSON.parse(r.analisis_emosi_urut) : r.analisis_emosi_urut;
+                     if (Array.isArray(arr)) return arr.map((e, i) => {
+                       const label = Array.isArray(e) ? e[0] : e.label || e;
+                       const prob = Array.isArray(e) ? e[1] : e.prob || 0;
+                       return `<span class="tag badge-${String(label).toLowerCase()}">${label}: ${(prob*100).toFixed(1)}%</span>`;
+                     }).join(' ');
+                   } catch(e) { return '-'; }
+                 })()}
+                 </p>
+               </div>
+               <div class="analysis-block">
+                 <h4>📖 Leksikon</h4>
+                 <p><strong>Skor:</strong> ${r.analisis_skor_lexicon || '-'}</p>
+                 <p><strong>Kata dikenal:</strong> ${r.analisis_kata_dikenali ? r.analisis_kata_dikenali.slice(0,200) : '-'}</p>
+                 <p><strong>Kata tidak dikenal:</strong> ${r.analisis_kata_tidak_dikenali ? r.analisis_kata_tidak_dikenali.slice(0,200) : '-'}</p>
+               </div>
+             </div>
+           </div>
+         </td>
+       </tr>`;
+    }).join('');
     let s = '';
     for (const [k,v] of Object.entries(d.stats)) {
       s += `<div class="stat-card card"><div class="value">${v}</div><div class="label">${k}</div></div>`;
@@ -382,7 +502,19 @@ async function loadCSVResult(page) {
       p += `<button class="${i===d.page?'active':''}" onclick="loadCSVResult(${i})">${i}</button>`;
     if (d.page < d.pages) p += `<button onclick="loadCSVResult(${d.page+1})">→</button>`;
     pag.innerHTML = p;
-  } catch(e) { tbody.innerHTML = '<tr><td colspan="5">Gagal memuat.</td></tr>'; }
+  } catch(e) { tbody.innerHTML = '<tr><td colspan="6">Gagal memuat.</td></tr>'; }
+}
+
+function toggleCSVAnalysis(no, btn) {
+  const row = document.getElementById('csv-analysis-' + no);
+  if (!row) return;
+  if (row.style.display === 'none' || !row.style.display) {
+    row.style.display = 'table-row';
+    btn.textContent = '✖ Tutup';
+  } else {
+    row.style.display = 'none';
+    btn.textContent = '🔍 Analisis';
+  }
 }
 
 /* ---- INIT ---- */

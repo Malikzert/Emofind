@@ -45,6 +45,7 @@ from flask import Flask, render_template, request, jsonify, send_from_directory,
 
 from core.preprocessing import preprocess
 from core.predictor import EmotionPredictor
+from core.analyzer import analisis_lengkap
 
 app = Flask(__name__)
 app.config['UPLOAD_FOLDER'] = os.path.join(app.root_path, 'static', 'uploads')
@@ -52,11 +53,44 @@ app.config['IMG_FOLDER'] = os.path.join(app.root_path, 'static', 'img')
 os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
 os.makedirs(app.config['IMG_FOLDER'], exist_ok=True)
 
-EMOSI_KE_SENTIMEN = {
-    'SENANG': 'POSITIF', 'CINTA': 'POSITIF',
-    'SEDIH': 'NEGATIF', 'TAKUT': 'NEGATIF',
-    'MARAH': 'NEGATIF', 'JIJIK': 'NEGATIF',
+EMOSI_POSITIF = {'SENANG', 'CINTA'}
+EMOSI_NEGATIF = {'SEDIH', 'TAKUT', 'MARAH', 'JIJIK'}
+
+LEXICON = {
+    'SENANG': {'bagus': 2, 'indah': 3, 'cantik': 3, 'bersih': 2, 'nyaman': 2, 'mantap': 3, 'keren': 3, 'asyik': 3, 'seru': 3, 'ramah': 2, 'murah': 2, 'recommended': 3, 'recomend': 3, 'recommend': 3, 'rekomendasi': 2, 'menakjubkan': 3, 'megah': 3, 'istimewa': 3, 'wajib': 2, 'cocok': 2, 'alami': 2, 'natural': 2, 'amazing': 3, 'awesome': 3, 'nice': 2, 'good': 2, 'best': 3, 'great': 3, 'perfect': 3, 'wonderful': 3, 'cool': 2, 'puas': 3, 'suka': 2, 'senang': 3, 'terbaik': 3, 'worth': 2, 'oke': 1, 'excellent': 3, 'favorit': 2, 'banget': 1, 'sekali': 1, 'luar biasa': 4, 'sangat bagus': 3, 'sangat indah': 3, 'recommended banget': 3, 'mantap jiwa': 3},
+    'CINTA': {'cinta': 4, 'love': 4, 'beautiful': 3, 'romantis': 3, 'favorite': 3, 'favorit': 3, 'paradise': 3, 'istimewa': 2, 'special': 2, 'adem': 2, 'betah': 2, 'kerasan': 2, 'menawan': 3, 'mempesona': 3, 'pesona': 2, 'charming': 3, 'lovely': 3, 'gorgeous': 3, 'breathtaking': 3, 'stunning': 3, 'magnificent': 3, 'enchanting': 3, 'jatuh cinta': 4, 'bikin jatuh': 3, 'naksir': 3},
+    'SEDIH': {'sedih': 3, 'kecewa': 3, 'sayang': 2, 'kurang': 1, 'sepi': 2, 'jauh': 1, 'mahal': 2, 'nyesel': 2, 'menyesal': 2, 'biasa': 1, 'mengecewakan': 3, 'males': 2, 'malas': 2, 'agak': 1, 'tidak ramah': 2, 'tidak bersih': 2, 'tidak nyaman': 2, 'tidak bagus': 2, 'tidak menarik': 2, 'tidak terawat': 2, 'nggak enak': 2, 'gak enak': 2, 'ga enak': 2, 'nggak nyaman': 2, 'gak nyaman': 2, 'ga nyaman': 2, 'kurang bersih': 2, 'kurang nyaman': 2, 'kurang puas': 2, 'kurang bagus': 2, 'kurang terawat': 2},
+    'MARAH': {'marah': 4, 'kesal': 4, 'parah': 3, 'jelek': 3, 'buruk': 3, 'busuk': 3, 'sampah': 2, 'memalukan': 3, 'bohong': 2, 'tidak puas': 3, 'gak puas': 2, 'nggak puas': 2, 'pemalakan': 3, 'oknum': 2, 'geram': 3, 'mengerikan': 2, 'jahat': 2, 'bobrok': 3, 'tidak layak': 2, 'berantakan': 2, 'nggak jelas': 2, 'ga jelas': 2, 'gak jelas': 2},
+    'TAKUT': {'takut': 3, 'menakutkan': 3, 'seram': 2, 'ngeri': 3, 'berbahaya': 3, 'licin': 2, 'curam': 2, 'gelap': 2, 'menyeramkan': 3, 'horor': 3, 'mencekam': 3, 'waswas': 2, 'khawatir': 2, 'cemas': 2, 'tidak aman': 2, 'rawan': 2, 'terjal': 2, 'hati-hati': 2, 'hati hati': 2, 'menegangkan': 2, 'mencemaskan': 2, 'ekstrim': 2, 'resiko': 2, 'risiko': 2, 'menguji nyali': 2},
+    'JIJIK': {'jijik': 3, 'menjijikkan': 3, 'kotor': 3, 'bau': 3, 'busuk': 3, 'sampah': 2, 'kumuh': 3, 'jorok': 3, 'pengap': 2, 'gerah': 2, 'panas': 1, 'sumuk': 2, 'lalat': 2, 'kotor banget': 3, 'kotor sekali': 3, 'kumal': 2, 'semrawut': 2, 'becek': 2, 'bau tidak sedap': 3, 'banyak sampah': 2, 'berbau': 2},
 }
+
+def skor_lexicon(text):
+    text = text.lower()
+    skor = {e: 0 for e in LEXICON}
+    for emosi, keywords in LEXICON.items():
+        for kw, s in keywords.items():
+            if kw in text:
+                skor[emosi] += s
+    return skor
+
+def tentukan_sentimen(probabilities=None, teks=None):
+    if teks is not None:
+        skor = skor_lexicon(teks)
+        pos = sum(skor.get(e, 0) for e in EMOSI_POSITIF)
+        neg = sum(skor.get(e, 0) for e in EMOSI_NEGATIF)
+        if pos > neg:
+            return 'POSITIF'
+        if neg > pos:
+            return 'NEGATIF'
+    if probabilities is not None:
+        pos = sum(probabilities.get(e, 0) for e in EMOSI_POSITIF)
+        neg = sum(probabilities.get(e, 0) for e in EMOSI_NEGATIF)
+        if pos > neg:
+            return 'POSITIF'
+        if neg > pos:
+            return 'NEGATIF'
+    return 'NETRAL'
 SENTIMEN_WARNA = {
     'POSITIF': '#00e676', 'NEGATIF': '#ff5252', 'NETRAL': '#95a5a6'
 }
@@ -188,9 +222,23 @@ def api_predict():
     if predictor is None:
         return jsonify({'error': 'Model belum tersedia. Jalankan model_comparison.ipynb dulu.'}), 503
     try:
-        result = predictor.predict(review)
-        result['sentimen'] = EMOSI_KE_SENTIMEN.get(result['label'], 'NETRAL')
+        result = predictor.predict_with_tokens(review)
+        result['sentimen'] = tentukan_sentimen(probabilities=result['probabilities'], teks=review)
         result['warna'] = WARNA_EMOSI.get(result['label'], '#95a5a6')
+
+        try:
+            analysis = analisis_lengkap(
+                text=review,
+                predictor_result=result,
+                tokens=result['tokens']['all'],
+                word_index=predictor._word_index,
+                vocab_size=predictor._vocab_size,
+                lexicon=LEXICON
+            )
+            result['analisis'] = analysis
+        except Exception as ae:
+            result['analisis'] = {'error': str(ae)}
+
         return jsonify(result)
     except Exception as e:
         return jsonify({'error': str(e)}), 500
@@ -207,10 +255,36 @@ def api_predict_csv():
     df = pd.read_csv(file, on_bad_lines='skip')
     col = 'Review' if 'Review' in df.columns else df.columns[0]
     df['Review_Clean'] = df[col].apply(preprocess)
-    preds = df['Review_Clean'].apply(lambda x: predictor.predict(x))
+    preds = df['Review_Clean'].apply(lambda x: predictor.predict_with_tokens(x))
     df['label_emosi'] = preds.apply(lambda x: x['label'])
-    df['label_prediksi'] = df['label_emosi'].apply(lambda x: EMOSI_KE_SENTIMEN.get(x, 'NETRAL'))
+    df['label_prediksi'] = [tentukan_sentimen(probabilities=p['probabilities'], teks=t)
+                             for p, t in zip(preds, df[col])]
     df['confidence'] = preds.apply(lambda x: x['confidence'])
+
+    analysis_list = []
+    for i, (_, row) in enumerate(df.iterrows()):
+        try:
+            p = preds.iloc[i]
+            analysis = analisis_lengkap(
+                text=row[col],
+                predictor_result=p,
+                tokens=p['tokens']['all'],
+                word_index=predictor._word_index,
+                vocab_size=predictor._vocab_size,
+                lexicon=LEXICON
+            )
+            analysis_list.append(analysis)
+        except Exception:
+            analysis_list.append({'error': 'Gagal menganalisis'})
+
+    df['analisis_lexicon'] = [a.get('lexicon', {}).get('matched_words', {}) for a in analysis_list]
+    df['analisis_penjelasan'] = [a.get('penjelasan', '') for a in analysis_list]
+    df['analisis_emosi_urut'] = [[(e['label'], round(e['prob'], 4)) for e in a.get('emosi_urut', [])] for a in analysis_list]
+    df['analisis_confidence_level'] = [a.get('model', {}).get('confidence_level', '') for a in analysis_list]
+    df['analisis_coverage'] = [a.get('model', {}).get('tokens', {}).get('coverage_persen', 0) for a in analysis_list]
+    df['analisis_kata_dikenali'] = [', '.join(a.get('model', {}).get('tokens', {}).get('dikenali', [])) for a in analysis_list]
+    df['analisis_kata_tidak_dikenali'] = [', '.join(a.get('model', {}).get('tokens', {}).get('tidak_dikenali', [])) for a in analysis_list]
+    df['analisis_skor_lexicon'] = [str(a.get('lexicon', {}).get('emotion_scores', {})) for a in analysis_list]
 
     out = os.path.join(app.config['UPLOAD_FOLDER'], 'hasil_prediksi.csv')
     df.to_csv(out, index=False, quoting=csv.QUOTE_ALL)
@@ -293,10 +367,18 @@ def api_result_csv():
     for _, r in subset.iterrows():
         rows.append({
             'no': int(r.name + 1),
-            'review': str(r.get('Review', ''))[:150],
+            'review': str(r.get('Review', ''))[:200],
             'emosi': r.get('label_emosi', ''),
             'sentimen': r.get('label_prediksi', ''),
             'confidence': float(r.get('confidence', 0)),
+            'analisis_penjelasan': str(r.get('analisis_penjelasan', '')),
+            'analisis_lexicon': r.get('analisis_lexicon', ''),
+            'analisis_emosi_urut': r.get('analisis_emosi_urut', ''),
+            'analisis_confidence_level': str(r.get('analisis_confidence_level', '')),
+            'analisis_coverage': r.get('analisis_coverage', 0),
+            'analisis_kata_dikenali': str(r.get('analisis_kata_dikenali', '')),
+            'analisis_kata_tidak_dikenali': str(r.get('analisis_kata_tidak_dikenali', '')),
+            'analisis_skor_lexicon': str(r.get('analisis_skor_lexicon', '')),
         })
     stats = df['label_prediksi'].value_counts().to_dict()
     for k in ('POSITIF','NEGATIF','NETRAL'):

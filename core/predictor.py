@@ -56,7 +56,7 @@ class EmotionPredictor:
         self._label_encoder = artifacts['label_encoder']
         self._max_len = artifacts.get('max_len', 50)
 
-    def predict(self, text):
+    def predict(self, text, return_tokens=False):
         self._load()
         tokens = word_tokenize(text.lower())
         seq = [self._word_index.get(w, 0) for w in tokens]
@@ -69,11 +69,28 @@ class EmotionPredictor:
         label = self._label_encoder.inverse_transform([label_idx])[0]
         probabilities = {c: float(p) for c, p in zip(classes, probs)}
 
-        return {
+        result = {
             'label': label,
             'confidence': float(probs[label_idx]),
             'probabilities': probabilities
         }
+
+        if return_tokens:
+            known = [w for w in tokens if w in self._word_index]
+            unknown = [w for w in tokens if w not in self._word_index]
+            result['tokens'] = {
+                'all': tokens,
+                'known': known,
+                'unknown': unknown,
+                'known_count': len(known),
+                'unknown_count': len(unknown),
+                'vocab_used': len(set(tokens) & set(self._word_index.keys()))
+            }
+
+        return result
+
+    def predict_with_tokens(self, text):
+        return self.predict(text, return_tokens=True)
 
     def predict_batch(self, texts):
         self._load()

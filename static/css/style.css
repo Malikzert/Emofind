@@ -707,6 +707,12 @@ tr:hover td {
 .badge-positif { background: rgba(0,230,118,0.15); color: #00c853; }
 .badge-negatif { background: rgba(255,82,82,0.15); color: #ff5252; }
 .badge-netral { background: rgba(149,165,166,0.15); color: #95a5a6; }
+.badge-senang { background: rgba(0,230,118,0.15); color: #00e676; }
+.badge-cinta { background: rgba(232,67,147,0.15); color: #e84393; }
+.badge-sedih { background: rgba(52,152,219,0.15); color: #3498db; }
+.badge-marah { background: rgba(231,76,60,0.15); color: #e74c3c; }
+.badge-takut { background: rgba(108,92,231,0.15); color: #6c5ce7; }
+.badge-jijik { background: rgba(243,156,18,0.15); color: #f39c12; }
 
 /* ===== THEME TOGGLE ===== */
 .theme-toggle {
@@ -797,3 +803,244 @@ tr:hover td {
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: var(--scrollbar); border-radius: 3px; }
 ::-webkit-scrollbar-thumb:hover { background: var(--scrollbar-hover); }
+
+/* ===== ANALYSIS SECTION (Single Prediction) ===== */
+.analysis-section {
+  margin-top: 16px;
+  border-radius: var(--radius);
+  overflow: hidden;
+  border: 1px solid var(--card-border);
+}
+
+.analysis-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px 18px;
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--text-secondary);
+  background: var(--card-bg);
+  border-bottom: 1px solid var(--card-border);
+  transition: background var(--transition);
+  user-select: none;
+}
+
+.analysis-header:hover {
+  background: var(--sidebar-item-hover);
+}
+
+.analysis-toggle {
+  font-size: 12px;
+  transition: transform var(--transition);
+}
+
+.analysis-body {
+  padding: 18px;
+  background: var(--card-bg);
+}
+
+.analysis-block {
+  margin-bottom: 18px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--table-border);
+}
+
+.analysis-block:last-child {
+  margin-bottom: 0;
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+.analysis-block h4 {
+  font-size: 14px;
+  font-weight: 700;
+  margin-bottom: 10px;
+  color: var(--text);
+}
+
+.analysis-muted {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-top: 6px;
+  line-height: 1.6;
+}
+
+.explanation-text {
+  font-size: 13px;
+  line-height: 1.8;
+  color: var(--text-secondary);
+  margin-bottom: 4px;
+}
+
+.explanation-text strong {
+  color: var(--accent);
+}
+
+/* ===== LEXICON TABLE ===== */
+.lexicon-table {
+  width: 100%;
+  font-size: 12px;
+  margin-bottom: 8px;
+}
+
+.lexicon-table th {
+  font-size: 11px;
+  padding: 6px 10px;
+}
+
+.lexicon-table td {
+  padding: 4px 10px;
+}
+
+/* ===== MODEL STATS ===== */
+.model-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.stat-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.stat-label {
+  font-size: 11px;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+
+.stat-value {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+/* ===== PROB TABLE ===== */
+.prob-table-wrap {
+  overflow-x: auto;
+  margin-bottom: 12px;
+}
+
+.prob-table {
+  width: 100%;
+  font-size: 12px;
+}
+
+.prob-table th {
+  font-size: 11px;
+  padding: 6px 10px;
+}
+
+.prob-table td {
+  padding: 4px 10px;
+}
+
+.top-emoji-row {
+  background: var(--tag-bg) !important;
+}
+
+.top-emoji-row td {
+  font-weight: 600;
+}
+
+.prob-cell-bar {
+  height: 16px;
+  background: var(--table-border);
+  border-radius: 8px;
+  overflow: hidden;
+  min-width: 80px;
+}
+
+.prob-cell-bar div {
+  height: 100%;
+  border-radius: 8px;
+  transition: width 0.5s ease;
+}
+
+/* ===== TOKEN INFO ===== */
+.token-info {
+  font-size: 12px;
+  line-height: 1.8;
+  color: var(--text-secondary);
+}
+
+.token-info p {
+  margin-bottom: 4px;
+}
+
+.token-info strong {
+  color: var(--text);
+}
+
+/* ===== CSV ANALYSIS ROW ===== */
+.btn-analysis {
+  padding: 4px 10px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--input-border);
+  background: var(--tag-bg);
+  color: var(--tag-text);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--transition);
+  font-family: inherit;
+  white-space: nowrap;
+}
+
+.btn-analysis:hover {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+}
+
+.csv-analysis-row {
+  background: var(--card-bg) !important;
+}
+
+.csv-analysis-row td {
+  padding: 16px 20px !important;
+  border-bottom: 2px solid var(--accent) !important;
+}
+
+.csv-analysis-content {
+  max-height: 400px;
+  overflow-y: auto;
+}
+
+.csv-analysis-content .analysis-block {
+  margin-bottom: 12px;
+  padding-bottom: 10px;
+}
+
+.csv-analysis-content .analysis-block:last-child {
+  margin-bottom: 0;
+  padding-bottom: 0;
+}
+
+.csv-analysis-content .analysis-block h4 {
+  font-size: 13px;
+  margin-bottom: 6px;
+}
+
+.csv-analysis-content .explanation-text {
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.analysis-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+@media (max-width: 768px) {
+  .analysis-grid {
+    grid-template-columns: 1fr;
+  }
+}
